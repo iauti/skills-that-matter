@@ -17,3 +17,9 @@ Report what changed, which behaviors were verified and which integrations were s
 
 For a concrete implementation shape that separates route mechanics from flow
 policy, read [the decoupled navigation example](references/decoupled-navigation-example.md).
+
+For implementation examples and counterexamples, read
+[do/don't examples](references/do-dont-examples.md): Freezed unions versus value
+states, typed outcomes and roles, async generations, draft publication and
+subscription replacement. For observable acceptance checks and command examples,
+use the final section of [harness and testing](references/harness-and-testing.md).
