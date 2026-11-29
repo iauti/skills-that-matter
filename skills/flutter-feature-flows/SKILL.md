@@ -9,7 +9,7 @@ Read the project's `AGENTS.md` / `CLAUDE.md` and architecture docs first; follow
 
 For architecture and async ownership, read [state-and-boundaries.md](references/state-and-boundaries.md). For flow transitions, reusable screen roles and results, read [navigation.md](references/navigation.md). For standalone scenarios and validation, read [harness-and-testing.md](references/harness-and-testing.md). Read the references relevant to the task.
 
-Trace one representative path from entry through commands, persistence and return to its caller. Identify who owns the draft, authoritative state, controller, subscriptions and native effects. Make ownership explicit before moving files. Keep repository implementations and command services in separate files from Cubits/controllers.
+Trace one representative path from entry through commands, persistence and return to its caller. Identify who owns the draft, authoritative state, controller, subscriptions and native effects. Make ownership explicit before moving files. Keep repository implementations and command services in separate files from Cubits/controllers. For each await on that path, ask separately whether the controller can be gone by then and whether the entity can have been replaced — one guard is not the other.
 
 Complete a vertical slice with production callers and regression coverage before broadening extraction. Production and harness must reuse the actual screens and coordination; moving names or introducing compatibility exports alone does not establish independence.
 
