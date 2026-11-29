@@ -1,0 +1,3 @@
+interface:
+  display_name: "Flutter Feature Flows"
+  short_description: "Typed navigation, safe async state and reusable Flutter harnesses"
