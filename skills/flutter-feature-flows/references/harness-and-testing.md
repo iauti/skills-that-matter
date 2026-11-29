@@ -8,6 +8,8 @@ Choose tests around observable risks:
 
 - Initial loading, cached data, empty results, recoverable error and retry.
 - Duplicate taps, delayed success/failure, superseded queries and reset/disposal while pending.
+- Dispose while a request is in flight, with a guarded and an unguarded controller side by side — assert the unguarded one surfaces the error only when awaited, so the regression stays honest.
+- Re-target without disposal (ID A to B, new query) where a lifetime check alone passes and identity must catch it.
 - Datasource updates while visible and while a refresh is already pending.
 - Full forward navigation, backtracking, abandonment and a clean subsequent flow.
 - Inspect/manage roles and role-specific command rejection.
@@ -37,6 +39,27 @@ Before approving a flow change, trace these cases against code and tests:
 | Back abandons a start/end draft | Authoritative active state is unchanged; reopening starts a new draft. |
 | The server accepts a command after its page closes | Required persistence completes; no stale navigation or newer-session replacement occurs. |
 | The route is restored or tabs are swiped/tapped | Selection stays in sync without setState-during-build errors. |
+| The view is disposed while a request is in flight | No notify-after-dispose error surfaces; the required server work and persistence still complete. |
+| A detail is re-targeted from ID A to B without being disposed | A's listener is cancelled and A's result cannot populate B, even though the controller never closed. |
+
+Two sweeps catch the lifetime class mechanically before any test runs, because it
+is invisible when everything works on screen. In a `bloc` codebase, first list
+controllers that write state after an await but never check lifetime anywhere in
+the file, then list `late` subscription fields whose assignment can be skipped by
+a failing initialisation. Both crash only on the dispose-mid-flight path:
+
+```sh
+# controllers that notify state but never mention a lifetime check
+grep -rl "await" --include='*_cubit.dart' . | xargs grep -l "emit(" | xargs grep -L "isClosed"
+# a subscription declared late, assigned inside a fallible init
+grep -rn "late .*Subscription" --include='*_cubit.dart' .
+```
+
+Adapt the file glob to the repo (`*_bloc.dart`, `*Controller.dart`). Treat the
+output as a reading list, not a count: a method that awaits only before its first
+write is fine, and a file that awaits without ever writing state is a false
+positive. The file-level sweep also misses a mixed file, where one guarded method
+hides six unguarded ones — the real question is per method, so read each hit.
 
 Don't test only a fake coordinator returning `completed`. Do exercise the actual
 route graph with the real widgets and injected repositories for representative

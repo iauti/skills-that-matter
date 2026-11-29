@@ -1,6 +1,6 @@
 ---
 name: layer-check
-description: Audit a diff against the project's own layering rules — logic living in the UI, imports that point up the dependency graph, deep imports past a barrel, decision logic with no colocated test, unnamed inline object types, hardcoded user-facing strings, and hand-edited generated output. Use this after writing or changing application code, before opening a PR or committing, when reviewing a branch or someone else's diff, and whenever someone asks "review my changes", "is this in the right layer", "where should this code live", or "does this follow our architecture". Also use it before adding a useEffect, an async flow, or an SDK call to a component — it says which layer that work belongs in.
+description: Audit a diff against the project's own layering rules — logic living in the UI, imports that point up the dependency graph, deep imports past a barrel, decision logic with no colocated test, unnamed inline object types, hardcoded user-facing strings, and hand-edited generated output. Use this after writing or changing application code, before opening a PR or committing, when reviewing a branch or someone else's diff, and whenever someone asks "review my changes", "is this in the right layer", "where should this code live", or "does this follow our architecture". Also use it before adding a useEffect, an async flow, or an SDK call to a component — it says which layer that work belongs in. Applies to any layered codebase: React/TypeScript (`screens`, `hooks`, `services`, `store`) or Flutter/Dart (`widgets`, `cubits`, `providers`, shared packages).
 ---
 
 # layer-check
@@ -23,6 +23,53 @@ follow the repo.
 
 If the project has no written rule, infer the map from the structure and say so
 in the report — an inferred boundary is a suggestion, not a finding.
+
+### The same rule in a Dart/Flutter repo
+
+Every check below is stated in React vocabulary because that is where it was
+learned. In a Flutter codebase the objects change and the rule does not, so
+translate rather than skip:
+
+| This skill says | In Flutter it is |
+|---|---|
+| a component / screen / board | a widget, page, or wizard step |
+| a hook | a Cubit/Bloc method, or a `StatefulWidget`'s state |
+| a service | a provider or repository behind the DI container |
+| a store | Cubit state (usually a Freezed union or value state) |
+| the barrel (`index.ts`) | the package's public library file |
+| `tsconfig` path alias | a pub `workspace` / path dependency |
+| `no-restricted-imports` | partial: `depend_on_referenced_packages` (importing an undeclared package). Nothing enforces barrel-only or per-layer import direction — see Scope |
+| a `useEffect` doing real work | a `build()` / `initState` that notifies a Cubit, starts I/O, or resolves an SDK call |
+| an unnamed inline object type | an inline callback signature or record shape re-declared per file |
+
+Two Flutter specifics worth calling out, because a TS-shaped review misses them.
+Emitting from `build()` is the build-phase side effect this skill has always
+meant, but it presents as an infinite-animation test hang rather than a lint. And
+"generated output" here means `*.freezed.dart` and `*.g.dart` — hand-editing those
+is the most common version of that finding, and the fix is `build_runner`, not the
+file.
+
+## Check the repo's stated rules, not just the layers
+
+Calibration is not the only thing to take from `AGENTS.md`. Those files usually
+carry a handful of absolute rules — "never do X", "always guard Y", "state must
+be Z" — and a diff can respect every layer boundary while breaking one of them.
+Layering is this skill's own axis; the repo's stated rules are a second axis, and
+the one a reviewer is most likely to assume someone else checked, because it is
+already written down.
+
+Pull those rules out as a list before the smell checks and test each against the
+diff mechanically — a grep, a `find`, an analyzer or compiler flag where the rule
+is that kind of rule. The check is usually one line: which files exist that the
+rule forbids, which call sites still use the name it retired. A rule quietly
+violated across a whole branch of refactoring outranks a styling nit, and if the
+same rule broke twice on one branch, say in one sentence that it needs a machine
+check, not just this review.
+
+Report a broken stated rule above the layering findings and separately from
+existing debt — the repo asked for it explicitly, so it is not a judgment call
+about where code belongs. Where a rule cannot be checked by machine, say so rather
+letting the sweep imply it passed.
 
 ## The one invariant
 

@@ -168,6 +168,57 @@ supports it, but still guard state writes if cancellation can race completion.
 Do not apply latest-result-wins to accepted mutations: discarding their UI result
 does not cancel the server operation or its persistence obligations.
 
+## Lifetime: a view disposed while its request is in flight
+
+Don't notify state after an await with only an identity guard, and don't let the
+`catch` below it become a second unguarded write:
+
+```dart
+Future<void> load(String id) async {
+  final generation = ++_generation;
+  emit(state.copyWith(loading: true));
+  try {
+    final order = await repository.byId(id);
+    if (generation != _generation) return; // stale? caught. disposed? unchecked
+    emit(state.copyWith(order: order, loading: false));
+  } catch (error) {
+    emit(state.copyWith(error: error.toString(), loading: false)); // runs after close too
+  }
+}
+```
+
+Notify-on-disposed is an error, not a no-op, in the common state libraries: in
+`bloc`, `emit()` after `close()` throws `StateError('Cannot emit new states
+after calling close')` and rethrows. So when the first throw lands inside a
+`catch` that also emits, the `catch` throws again — and a button handler that
+never awaits the future sees a completed-with-error task nobody inspects. Nothing
+crashes in development, because nothing navigates away mid-request on purpose.
+
+Do guard both dimensions after every await, including the failure path:
+
+```dart
+Future<void> load(String id) async {
+  final generation = ++_generation;
+  emit(state.copyWith(loading: true));
+  try {
+    final order = await repository.byId(id);
+    if (isClosed || generation != _generation) return;
+    emit(state.copyWith(order: order, loading: false));
+  } catch (error) {
+    if (isClosed || generation != _generation) return;
+    emit(state.copyWith(error: error.toString(), loading: false));
+  }
+}
+```
+
+`isClosed` and the generation answer different questions: the first asks whether
+the controller still exists, the second whether this result is still the one the
+user is looking at. A screen re-targeted without disposal (detail ID A to B, a
+new search term, a replaced session) passes one check and fails the other. Keep
+loading-flag cleanup inside the same guarded paths — a bare `finally` that
+clears `loading` needs its own check, because it runs after the guards rather
+than inheriting them.
+
 ## Drafts: avoid publishing edits before acceptance
 
 Don't write editable text fields into a global active record as the user types:
