@@ -21,3 +21,56 @@ Use meaningful invariants, not tests that mirror source text. A static dependenc
 In Flutter widget tests, configure visibility-detector timing deliberately and restore it afterward. Keep async teardown outside the fake-clock body when awaiting cleanup would otherwise stall. Avoid pumpAndSettle for an intentionally continuous animation; use bounded pumps and assert specific state. Investigate a hang before treating an interrupted process or “no tests ran” result as success.
 
 Run the pinned SDK and required code generation. If moved cross-package sources invalidate a build_runner asset graph, clean the affected generated cache rather than deleting unrelated SDK, simulator or repository data. Report tests and native builds separately from actual simulator clicks and real authentication, camera/GPS or backend verification.
+
+## Concrete review checks
+
+Before approving a flow change, trace these cases against code and tests:
+
+| Check | Observable result |
+|---|---|
+| Search A is pending, search B finishes, then A finishes | B remains visible; A cannot clear B's loading/error state. |
+| Submit is tapped twice during a delayed response | One mutation occurs, or an explicit domain queue executes the intended operations. |
+| Detail reinitializes from ID A to B | A's listener is cancelled; A's pending fetch cannot populate B. |
+| The view closes after fetch failure | Closing succeeds even if no subscription was created. |
+| A datasource changes during refresh | The latest accepted data appears; any needed follow-up refresh is not starved. |
+| An inspect-role screen receives an edit action | The command rejects it, independently of button visibility. |
+| Back abandons a start/end draft | Authoritative active state is unchanged; reopening starts a new draft. |
+| The server accepts a command after its page closes | Required persistence completes; no stale navigation or newer-session replacement occurs. |
+| The route is restored or tabs are swiped/tapped | Selection stays in sync without setState-during-build errors. |
+
+Don't test only a fake coordinator returning `completed`. Do exercise the actual
+route graph with the real widgets and injected repositories for representative
+journeys. Keep focused controller tests for races that are difficult to schedule
+through the UI. The following is a test plan, not a runnable test without the
+project's fixtures:
+
+```text
+Given: a fresh flow with a delayed, fail-once submission port
+When: navigate entry -> details -> review; submit twice
+Then: one request; visible loading state
+When: that request fails
+Then: remain on review; inputs retained; retry enabled
+When: retry succeeds and persistence completes
+Then: one typed completion; caller receives the accepted ID
+When: launch the flow again
+Then: a fresh draft; no old success/listener drives the new flow
+```
+
+Run checks with the project's pinned SDK and existing scripts. Typical Flutter
+commands, adapted to the package layout, are:
+
+```sh
+# When Freezed models, DI or other generated inputs changed:
+dart run build_runner build
+flutter analyze
+flutter test test/feature_controller_test.dart
+flutter test test/feature_navigation_test.dart
+# Before handoff, inspect whitespace/conflict markers in the actual diff:
+git diff --check
+```
+
+A workspace may require generation/test commands from its package manager rather
+than running these at the root. Do not copy package paths from an unrelated app.
+Report a failed check as failed, even if a wrapper reports success. Record skipped
+integration checks and the reason; do not equate a passing analyzer with tested
+navigation, nor a simulator build with exercised native permissions.
